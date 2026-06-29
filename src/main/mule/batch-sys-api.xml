@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:batch="http://www.mulesoft.org/schema/mule/batch"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/batch http://www.mulesoft.org/schema/mule/batch/current/mule-batch.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd">
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="6a090ef5-8d51-4313-90e4-2a525c4e0797" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+	<db:config name="Database_Config" doc:name="Database Config" doc:id="92358b6a-3f33-4539-a261-9f96fdd382e1" >
+		<db:my-sql-connection host="localhost" port="3306" user="root" password="Srinivas@299" />
+	</db:config>
+	<flow name="batch-sys-apiFlow" doc:id="54416dfa-a4b0-49cc-95ba-c47d16205a08" >
+		<http:listener doc:name="Listener" doc:id="4a433c90-dfb8-4abf-9dcd-3ed797096c0a" config-ref="HTTP_Listener_config" path="/batch"/>
+		<set-payload value='#[[&#10;  {&#10;    "id": 101,&#10;    "name": "Srinivas",&#10;    "salary": 50000&#10;  },&#10;  {&#10;    "id": 102,&#10;    "name": "David",&#10;    "salary": 60000&#10;  },&#10;  {&#10;    "id": 103,&#10;    "name": "John",&#10;    "salary": 70000&#10;  }&#10;]]' doc:name="Set values" doc:id="b5f46036-df54-4f6f-b165-467b04119ea3" />
+		<batch:job jobName="batch-sys-apiBatch_Job" doc:id="0aa4db6b-0ac5-4cc1-90af-1bd46017273f" >
+			<batch:process-records >
+				<batch:step name="Batch_Step" doc:id="d41dce19-e86e-4d93-938b-1abd41959175" >
+					<logger level="INFO" doc:name="Logger" doc:id="46116d2a-e885-450b-8a8b-1be5cf448e82" message="#[payload]"/>
+					<ee:transform doc:name="Transform Message" doc:id="955ec8e0-66b7-434d-9a86-f16d4cb5ad34" >
+						<ee:message >
+							<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+	empid:payload.id,
+	empname:payload.name,
+	empsal:payload.salary
+}]]></ee:set-payload>
+						</ee:message>
+					</ee:transform>
+					<db:insert doc:name="Insert" doc:id="c5ee4b7c-218d-4a56-9021-9f8a6bf65ecd" config-ref="Database_Config">
+						<db:sql ><![CDATA[insert into srinivasdb.batch(id, name, salary)
+values
+(:empid, :empname, :empsal)]]></db:sql>
+						<db:input-parameters ><![CDATA[#[payload]]]></db:input-parameters>
+					</db:insert>
+				</batch:step>
+			</batch:process-records>
+			<batch:on-complete >
+				<logger level="INFO" doc:name="Logger" doc:id="f0f4f082-4978-4da4-a0f9-93691f4a0073" message="#[payload]"/>
+			</batch:on-complete>
+		</batch:job>
+		<ee:transform doc:name="Transform Message" doc:id="536dd8f5-632f-48c6-8999-cd77b135b521" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+	</flow>
+</mule>
